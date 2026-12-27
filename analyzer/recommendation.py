@@ -76,7 +76,10 @@ def decide_resize(droplet, evals):
     while True:
         try:
             disk_used_percent = float(
-                input(f"Para o droplet de ID {droplet_id} e nome '{name}', qual o valor da porcentagem de disco utilizado? ")
+                input(
+                    f"Para o droplet de ID {droplet_id} e nome '{name}', "
+                    "qual o valor da porcentagem de disco utilizado? "
+                )
             )
             if 0 <= disk_used_percent <= 100:
                 break

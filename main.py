@@ -1,8 +1,9 @@
 import os
-from collector import do_api_droplets, do_api_metrics
+
 from analyzer import evaluator, recommendation
-from report import report_generator
+from collector import do_api_droplets, do_api_metrics
 from logger import get_logger
+from report import report_generator
 
 logger = get_logger(__name__)
 

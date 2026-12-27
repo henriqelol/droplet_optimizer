@@ -1,5 +1,5 @@
 import requests
-from .utils import ts_now
+
 from logger import get_logger
 
 API_BASE = "https://api.digitalocean.com/v2"
@@ -19,7 +19,10 @@ def metric_query(host_id, metric, start_ts, end_ts, extra_params=None):
             params.update(extra_params)
         path = f"{API_BASE}/monitoring/metrics/droplet/{metric}"
         if metric == "bandwidth":
-            logger.warning("Para métricas de bandwidth, 'interface' e 'direction' são obrigatórios. Usando padrão 'public'/'inbound'.")
+            logger.warning(
+                "Para métricas de bandwidth, 'interface' e 'direction' são obrigatórios. "
+                "Usando padrão 'public'/'inbound'."
+            )
             params.update({"interface": "public", "direction": "inbound"})
         r = requests.get(path, headers=HEADERS, params=params, timeout=30)
         r.raise_for_status()

@@ -1,5 +1,6 @@
-from pathlib import Path
 from datetime import datetime
+from pathlib import Path
+
 from logger import get_logger
 
 logger = get_logger(__name__)
@@ -51,4 +52,4 @@ def generate_reports(results):
             f.write("\n")
 
     print(f"✅ Relatório gerado em: {md_path}")
-    logger.info(f"Relatório gerado com sucesso")
+    logger.info("Relatório gerado com sucesso")

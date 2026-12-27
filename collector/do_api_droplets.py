@@ -1,5 +1,7 @@
-import requests
 import os
+
+import requests
+
 from logger import get_logger
 
 logger = get_logger(__name__)

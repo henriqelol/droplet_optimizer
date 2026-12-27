@@ -1,5 +1,6 @@
-import time
 import statistics
+import time
+
 
 def ts_now():
     return int(time.time())
