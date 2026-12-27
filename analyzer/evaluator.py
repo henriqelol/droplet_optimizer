@@ -1,5 +1,5 @@
 from collector import do_api_metrics as metrics
-from collector.utils import ts_now, stats_for_values, detect_peak_constancy
+from collector.utils import detect_peak_constancy, stats_for_values, ts_now
 from logger import get_logger
 
 PERIODS = {
@@ -13,7 +13,6 @@ logger = get_logger(__name__)
 def evaluate_droplet(droplet):
     logger.debug(f"Iniciando avaliação do droplet {droplet.get('id')} ({droplet.get('name')})")
     host_id = droplet["id"]
-    vcpus = droplet.get("vcpus") or 1
     results = {}
     now = ts_now()
     for period_name, seconds in PERIODS.items():
