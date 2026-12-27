@@ -1,3 +1,5 @@
+import sys
+
 from logger import get_logger
 
 logger = get_logger(__name__)
@@ -61,68 +63,82 @@ def evaluate_disk_size(total_gb, used_percent):
         }
 
 
+def ask_disk_used_percent(droplet_id, name):
+    """
+    Fallback quando a API não traz métricas de disco (agente desativado):
+    pergunta no terminal; fora de um terminal interativo, devolve None.
+    """
+    if not sys.stdin.isatty():
+        logger.warning(f"Sem métrica de disco para o droplet {droplet_id}; recomendação de disco ignorada")
+        return None
+    while True:
+        try:
+            value = float(
+                input(
+                    f"Sem métrica de disco para o droplet {droplet_id} ('{name}'). "
+                    "Qual a porcentagem de disco utilizada? "
+                )
+            )
+        except ValueError:
+            print("⚠️  Valor inválido. Digite um número decimal, ex: 6.54")
+            continue
+        if 0 <= value <= 100:
+            return value
+        print("⚠️  Informe um valor entre 0 e 100.")
+
+
 def decide_resize(droplet, evals):
     """
     Decide se deve fazer resize do droplet com base nas métricas.
     """
     droplet_id = droplet.get("id")
     name = droplet.get("name")
-    vcpus = droplet.get("vcpus", 1)
+    vcpus = droplet.get("vcpus") or 1
     memory_mb = droplet.get("memory")
     size_slug = droplet.get("size_slug")
     disk_total_gb = droplet.get("disk")  # geralmente vem do objeto droplet
 
-    # Pergunta interativa sobre uso de disco
-    while True:
-        try:
-            disk_used_percent = float(
-                input(
-                    f"Para o droplet de ID {droplet_id} e nome '{name}', "
-                    "qual o valor da porcentagem de disco utilizado? "
-                )
-            )
-            if 0 <= disk_used_percent <= 100:
-                break
-            else:
-                print("⚠️  Informe um valor entre 0 e 100.")
-        except ValueError:
-            print("⚠️  Valor inválido. Digite um número decimal, ex: 6.54")
-
     # Métricas — 14 dias
-    cpu_values = evals["14d"]["cpu"].get("values", [])
+    cpu_values = evals["14d"]["cpu_percent"].get("values", [])
     mem_percent_values = evals["14d"]["memory_used_percent"].get("values", [])
-
-    cpu_const, cpu_iso, cpu_max = peak_analysis(cpu_values)
-    mem_const, mem_iso, mem_max = peak_analysis(mem_percent_values, threshold=85)
+    disk_used_percent = evals["24h"].get("disk_used_percent")
+    if disk_used_percent is None:
+        disk_used_percent = ask_disk_used_percent(droplet_id, name)
 
     recommend = False
     reason = []
     suggested = None
 
-    # --- CPU e Memória ---
-    if cpu_max < 30 and (not mem_percent_values or max(mem_percent_values) < 50):
-        recommend = True
-        reason.append("Uso baixo de CPU e memória — possível redução de tamanho")
-        suggested = {
-            "vcpus": max(1, vcpus // 2),
-            "memory_mb": max(512, memory_mb // 2)
-        }
+    if not cpu_values:
+        reason.append("Sem métricas de CPU no período — verifique o agente de monitoramento")
+    else:
+        cpu_const, cpu_iso, cpu_max = peak_analysis(cpu_values)
+        mem_const, mem_iso, _ = peak_analysis(mem_percent_values, threshold=85)
 
-    if cpu_const or mem_const:
-        recommend = True
-        reason.append(f"Pico constante de CPU ou memória detectado (CPU pico: {cpu_max:.1f}%)")
-        suggested = {
-            "vcpus": min(16, vcpus * 2),
-            "memory_mb": min(65536, memory_mb * 2)
-        }
+        # --- CPU e Memória ---
+        if cpu_max < 30 and (not mem_percent_values or max(mem_percent_values) < 50):
+            recommend = True
+            reason.append("Uso baixo de CPU e memória — possível redução de tamanho")
+            suggested = {
+                "vcpus": max(1, vcpus // 2),
+                "memory_mb": max(512, memory_mb // 2) if memory_mb else None,
+            }
 
-    if cpu_iso and not cpu_const:
-        reason.append(f"Pico isolado de CPU ({cpu_max:.1f}%) — não altera tamanho")
-    if mem_iso and not mem_const:
-        reason.append("Pico isolado de memória — não altera tamanho")
+        if cpu_const or mem_const:
+            recommend = True
+            reason.append(f"Pico constante de CPU ou memória detectado (CPU pico: {cpu_max:.1f}%)")
+            suggested = {
+                "vcpus": min(16, vcpus * 2),
+                "memory_mb": min(65536, memory_mb * 2) if memory_mb else None,
+            }
 
-    if not recommend:
-        reason.append("Uso dentro de limites normais — manutenção recomendada")
+        if cpu_iso and not cpu_const:
+            reason.append(f"Pico isolado de CPU ({cpu_max:.1f}%) — não altera tamanho")
+        if mem_iso and not mem_const:
+            reason.append("Pico isolado de memória — não altera tamanho")
+
+        if not recommend:
+            reason.append("Uso dentro de limites normais — manutenção recomendada")
 
     # --- Disco ---
     disk_eval = evaluate_disk_size(disk_total_gb, disk_used_percent)

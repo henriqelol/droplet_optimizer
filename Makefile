@@ -8,7 +8,7 @@ all: install
 install:
 	python3 -m venv $(VENV_NAME)
 	$(PIP) install --upgrade pip
-	$(PIP) install -r requirements.txt
+	$(PIP) install -r requirements.txt -r requirements-dev.txt
 
 ## Remove ambiente
 clean-env:
@@ -22,3 +22,7 @@ clean-all: clean-env
 ## Executa o script principal
 run:
 	$(PYTHON) main.py
+
+## Roda os testes
+test:
+	$(PYTHON) -m pytest -q

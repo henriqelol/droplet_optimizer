@@ -18,7 +18,7 @@ Pagar por um droplet de 8 GB que usa 15% da memória é dinheiro jogado fora; de
 ## ✨ O que ele faz
 
 - 🔎 **Lista todos os droplets** da conta (com paginação) pela API v2 da DigitalOcean.
-- 📈 **Coleta métricas** de CPU, memória, disco e banda em três janelas: **24h, 7d e 14d**.
+- 📈 **Coleta métricas** de CPU, memória, disco e banda em três janelas: **24h, 7d e 14d**, convertendo os contadores de CPU da API em % de uso real.
 - 🧠 **Diferencia pico isolado de pico constante** — um pico isolado não justifica aumentar o droplet; uso alto sustentado, sim.
 - 📐 **Sugere o novo tamanho**: metade dos recursos quando o uso é baixo, o dobro quando há saturação constante.
 - 💾 **Recomenda o tamanho de disco** mantendo folga de 3× o espaço usado (mínimo de 20 GB).
@@ -42,6 +42,7 @@ flowchart LR
 | CPU máxima < 30% **e** memória máxima < 50% | 🔽 Reduzir: metade das vCPUs (mín. 1) e da memória (mín. 512 MB) |
 | Mais de 20% das amostras de CPU ou memória acima de 85% | 🔼 Aumentar: dobro das vCPUs (máx. 16) e da memória (máx. 64 GB) |
 | Picos acima de 85% em menos de 20% das amostras | ⏸️ Manter — pico isolado não altera o tamanho |
+| Sem métricas de CPU (agente desativado) | ⚠️ Nenhuma recomendação de tamanho — o relatório avisa |
 | Disco usado < 20% | 🔽 Reduzir para ~3× o usado (via snapshot; a DO não encolhe disco) |
 | Disco usado > 80% | 🔼 Aumentar para ~3× o usado |
 
@@ -70,7 +71,7 @@ export DIGITALOCEAN_TOKEN="seu_token_aqui"
 make run
 ```
 
-Durante a execução, o script pergunta a **porcentagem de disco usada** de cada droplet (você encontra esse número no painel da DigitalOcean ou com `df -h` na máquina). Ao final:
+O uso de disco é lido do ponto de montagem `/` pelas métricas de monitoramento. Se um droplet não tiver essas métricas, o script pergunta a porcentagem no terminal (ou ignora a recomendação de disco quando roda sem terminal, por exemplo num cron). Ao final:
 
 ```
 ✅ Relatório gerado em: reports/report_droplets_20251011_031740.md
@@ -105,6 +106,7 @@ droplet_optimizer/
 │   └── recommendation.py    # regras de resize de CPU, memória e disco
 ├── report/
 │   └── report_generator.py  # relatório Markdown em reports/
+├── tests/                   # testes das conversões de métricas e das regras
 └── logger.py                # logs no console e em logs/droplet_optimizer.log
 ```
 
@@ -116,17 +118,16 @@ droplet_optimizer/
 | `make run` | Executa a análise |
 | `make clean-env` | Remove o ambiente virtual |
 | `make clean-all` | Remove ambiente, relatórios e caches |
+| `make test` | Roda os testes unitários |
 
 ## 🗺️ Próximos passos
 
-- [ ] Ler o uso de disco direto das métricas `filesystem_*`, sem pergunta interativa
 - [ ] Sugerir o *slug* exato da DigitalOcean (ex.: `s-2vcpu-4gb`) com a economia mensal estimada
 - [ ] Exportar o relatório também em JSON/CSV
-- [ ] Testes unitários das regras de decisão
 
 ## 🤝 Contribuindo
 
-Sugestões e PRs são bem-vindos! Abra uma [issue](https://github.com/henriqelol/droplet_optimizer/issues) descrevendo a ideia ou o problema, ou mande um PR — o CI roda `ruff` em cada pull request.
+Sugestões e PRs são bem-vindos! Abra uma [issue](https://github.com/henriqelol/droplet_optimizer/issues) descrevendo a ideia ou o problema, ou mande um PR — o CI roda `ruff` e os testes (`pytest`) em cada pull request.
 
 ## 📄 Licença
 
